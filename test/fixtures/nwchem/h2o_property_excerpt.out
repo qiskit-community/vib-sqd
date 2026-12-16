@@ -1,0 +1,39 @@
+
+
+         Total DFT energy =      -76.466100541932
+      One electron energy =     -122.852982135390
+           Coulomb energy =       46.618815333134
+
+
+          -------------
+          Dipole Moment
+          -------------
+
+ Center of mass (in au) is the expansion point
+         X =       0.0000000 Y =       0.0000000 Z =       0.0992600
+
+   Dipole moment        0.7344181799 A.U.
+             DMX       -0.0000000000 DMXEFC        0.0000000000
+             DMY       -0.0000000000 DMYEFC        0.0000000000
+             DMZ       -0.7344181799 DMZEFC        0.0000000000
+   -EFC- dipole         0.0000000000 A.U.
+   Total dipole         0.7344181799 A.U.
+
+   Dipole moment        1.8667189244 Debye(s)
+    3   -0.0000  -0.0000  -3.5077
+
+ ------------------------------------------
+ average:         5.64007 + I      -3.30377
+
+
+ DFT Linear Response polarizability / au 
+ Frequency  =       0.0911267 / au
+ Wavelength =     500.0000000 / nm
+              X              Y              Z
+ -----------------------------------------------
+ X       6.9020660     -0.0000000     -0.0000000
+ Y      -0.0000000      3.8937385     -0.0000000
+ Z       0.0000000     -0.0000000      6.1244180
+ -----------------------------------------------
+ Eigenvalues =       6.9020660      3.8937385      6.1244180
+ Isotropic   =       5.6400741
