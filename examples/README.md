@@ -24,7 +24,9 @@ repo, a MidasCpp build, and (optionally) an IBM Quantum account.
 - [`pes_from_scratch_tutorial/`](pes_from_scratch_tutorial/README.md) — a
   notebook that builds PES, dipole and polarizability surfaces from displaced
   geometries (normal modes, NWChem inputs/outputs, n-mode grids, sum of
-  products, hole guard) and writes the operator pack.
+  products, hole guard) and writes the operator pack. Uses real NWChem
+  B3LYP/aug-cc-pVDZ outputs shipped with the notebook; NWChem itself
+  ([`docs/nwchem_installation.md`](../docs/nwchem_installation.md)) is optional.
 - [`zundel_end_to_end_tutorial/`](zundel_end_to_end_tutorial/README.md) — a
   notebook for H$_5$O$_2^+$ (15 modes): binary-encoded product and pair
   circuits, dry-run submission plan, a 10,000-shot reset-verified hardware

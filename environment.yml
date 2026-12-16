@@ -1,0 +1,11 @@
+# conda environment with the external electronic-structure dependency (NWChem) and the Python requirements.
+#   conda env create -f environment.yml && conda activate vib-sqd
+name: vib-sqd
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - nwchem
+  - pip
+  - pip:
+      - -e .[hardware,notebooks,dev]

@@ -43,6 +43,7 @@ The workflow mirrors the structure of other Qiskit SQD examples:
 
 - [`docs/architecture.md`](docs/architecture.md) — the package's layer map
 - [`docs/hardware_tutorial.md`](docs/hardware_tutorial.md) — the real-hardware submission path
+- [`docs/nwchem_installation.md`](docs/nwchem_installation.md) — installing NWChem (PES workflow)
 - [`docs/midascpp_installation.md`](docs/midascpp_installation.md) — building MidasCpp
 
 ## Installation
@@ -71,6 +72,11 @@ python run_h2o_sweep.py --modals 4 --basis modal --dry-run   # circuit cost prev
                                                                 # (needs QISKIT_IBM_TOKEN/QISKIT_IBM_INSTANCE
                                                                 #  to transpile against real calibration data)
 ```
+
+**NWChem (optional external dependency).** The PES workflow (`vib_sqd.pes`) writes NWChem inputs and parses outputs; NWChem is only
+needed to generate new electronic-structure data, not to run the tutorials or tests. Install it with
+`conda install -c conda-forge nwchem` (or `conda env create -f environment.yml`); other routes, MPI notes, `NWCHEM_BASIS_LIBRARY`,
+licence (ECL-2.0) and citation are in [`docs/nwchem_installation.md`](docs/nwchem_installation.md).
 
 MidasCpp is a separate C++ program, distributed under its own license (see
 [`docs/midascpp_installation.md`](docs/midascpp_installation.md#license)),
