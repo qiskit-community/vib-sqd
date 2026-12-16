@@ -75,3 +75,79 @@ def test_missing_blocks_raise():
         nwchem.parse_dipole("nothing here")
     with pytest.raises(ValueError):
         nwchem.parse_total_energy("nothing here")
+
+
+# ---------------------------------------------------------------- executable lookup and wrapper
+def test_find_nwchem_uses_env_then_path(monkeypatch, tmp_path):
+    fake = tmp_path / "nwchem"
+    fake.write_text("#!/bin/sh\necho hi\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("NWCHEM_EXE", str(fake))
+    assert nwchem.find_nwchem() == str(fake)
+    monkeypatch.setenv("NWCHEM_EXE", str(tmp_path / "missing"))
+    assert nwchem.find_nwchem() is None
+    monkeypatch.delenv("NWCHEM_EXE")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert nwchem.find_nwchem() == str(fake)
+
+
+def test_missing_nwchem_returns_none_and_run_raises_with_hint(monkeypatch, tmp_path):
+    monkeypatch.delenv("NWCHEM_EXE", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert nwchem.find_nwchem() is None and nwchem.nwchem_version() is None
+    inp = tmp_path / "a.nw"
+    inp.write_text("start a\n")
+    with pytest.raises(RuntimeError, match="conda install -c conda-forge nwchem"):
+        nwchem.run_nwchem(inp)
+
+
+def test_version_parsing_and_mocked_run(monkeypatch, tmp_path):
+    assert nwchem.parse_version(" Northwest Computational Chemistry Package (NWChem) 7.2.3\n") == "7.2.3"
+    assert nwchem.parse_version("nothing") is None
+    fake = tmp_path / "nwchem"
+    fake.write_text("#!/bin/sh\necho ' Northwest Computational Chemistry Package (NWChem) 7.2.3'\necho '         Total DFT energy =      -1.0'\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("NWCHEM_EXE", str(fake))
+    assert nwchem.nwchem_version() == "7.2.3"
+    inp = tmp_path / "job.nw"
+    inp.write_text("start job\n")
+    out = nwchem.run_nwchem(inp)
+    assert nwchem.parse_total_energy(out) == -1.0 and (tmp_path / "job.out").exists()
+
+
+def test_optimization_input_hessian_and_geometry_parsers():
+    txt = nwchem.optimize_frequency_input(["O", "H", "H"], [[0, 0, 0.1], [0, 0.7, -0.5], [0, -0.7, -0.5]])
+    assert "task dft optimize" in txt and "task dft freq" in txt and "tight" in txt
+    n = 3
+    low = np.arange(1, 3 * n * (3 * n + 1) // 2 + 1, dtype=float)
+    h = nwchem.read_hessian("\n".join(f"{v:.6e}" for v in low), n)
+    assert h.shape == (9, 9) and np.allclose(h, h.T) and h[1, 0] == 2.0 and h[8, 8] == low[-1]
+    out = ("  Output coordinates in angstroms (scale by  1.889725989 to convert to a.u.)\n\n  No.       Tag          Charge          X              Y              Z\n"
+           " ---- ---------------- ---------- -------------- -------------- --------------\n"
+           "    1 O                    8.0000     0.00000000     0.00000000     0.11000000\n"
+           "    2 H                    1.0000     0.00000000     0.76000000    -0.47000000\n\n")
+    sym, xyz = nwchem.parse_final_geometry(out)
+    assert sym == ["O", "H"] and xyz[1].tolist() == [0.0, 0.76, -0.47]
+
+
+@pytest.mark.nwchem
+def test_real_nwchem_single_point_integration(tmp_path):
+    if nwchem.find_nwchem() is None:
+        pytest.skip("NWChem is not installed (see docs/nwchem_installation.md)")
+    inp = tmp_path / "h2.nw"
+    inp.write_text(nwchem.single_point_input(["H", "H"], [[0, 0, 0], [0, 0, 0.74]], nwchem.TheoryLevel(basis="cc-pvdz"), name="h2"))
+    out = nwchem.run_nwchem(inp)
+    assert nwchem.parse_total_energy(out) == pytest.approx(-1.17, abs=0.02)
+    assert nwchem.nwchem_version() is not None
+
+
+def test_parse_real_b3lyp_augccpvdz_output_of_the_tutorial():
+    import gzip
+
+    path = Path(__file__).parents[1] / "examples" / "pes_from_scratch_tutorial" / "fixtures" / "h2o_sp_reference.out.gz"
+    text = gzip.open(path, "rt").read()
+    out = nwchem.parse_single_point(text, polarizability=True)
+    assert -76.5 < out["energy"] < -76.3
+    assert out["polarizability"].shape == (6,) and out["polarizability"][:3].min() > 4.0
+    assert abs(out["dipole"][0]) < 1e-6 and abs(out["dipole"][2]) > 0.5
+    assert nwchem.parse_version(text) is not None

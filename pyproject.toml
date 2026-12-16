@@ -51,6 +51,7 @@ packages = ["vib_sqd"]
 
 [tool.pytest.ini_options]
 markers = [
+    "nwchem: needs the external NWChem program on PATH (skipped automatically when absent)",
     "slow: end-to-end / simulation tests that are slower (deselect with -m 'not slow')",
 ]
 

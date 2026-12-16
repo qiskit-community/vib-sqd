@@ -20,7 +20,11 @@ an output file. Run the generated inputs with, e.g., ``mpirun -np 8 nwchem job.n
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -94,6 +98,106 @@ def single_point_input(
         lines += [f" response 1 {polarizability.frequency_au:.10f}", f" convergence {polarizability.cphf_thresh:.0e}"]
     lines += ["end", "task dft property", ""]
     return "\n".join(lines)
+
+
+INSTALL_HINT = (
+    "NWChem was not found. Install it (e.g. `conda install -c conda-forge nwchem`, see docs/nwchem_installation.md), "
+    "put `nwchem` on PATH or set NWCHEM_EXE to the executable."
+)
+
+
+def _geometry_text(symbols, coords_angstrom) -> str:
+    xyz = np.asarray(coords_angstrom, float)
+    rows = "\n".join(f" {s:2s} {x:18.12f} {y:18.12f} {z:18.12f}" for s, (x, y, z) in zip(symbols, xyz))
+    return f"geometry units angstrom noautoz nocenter noautosym\n{rows}\n symmetry c1\nend"
+
+
+def optimize_frequency_input(symbols, coords_angstrom, level: TheoryLevel = TheoryLevel(), name: str = "optfreq", charge: int = 0) -> str:
+    """Tight geometry optimisation followed by analytic/numerical harmonic frequencies (writes ``<name>.hess``)."""
+    lines = [f"start {name}", "echo", f"charge {charge}", _geometry_text(symbols, coords_angstrom), "basis spherical",
+             f" * library {level.basis}", "end", "dft", f" xc {level.xc}", f" grid {level.grid}",
+             f" convergence energy {level.energy_conv:.0e} density {level.density_conv:.0e}", "end",
+             "driver", " tight", " maxiter 100", "end", "task dft optimize", "task dft freq", ""]
+    return "\n".join(lines)
+
+
+def parse_final_geometry(text: str) -> tuple[list[str], np.ndarray]:
+    """Last ``Output coordinates in angstroms`` table: ``(symbols, (N, 3) angstrom)``."""
+    lines = text.splitlines()
+    idx = [i for i, ln in enumerate(lines) if "Output coordinates in angstroms" in ln]
+    if not idx:
+        raise ValueError("no 'Output coordinates in angstroms' table found")
+    sym, xyz = [], []
+    for ln in lines[idx[-1] + 4:]:
+        m = re.match(rf"\s*\d+\s+(\S+)\s+{_F}\s+({_F})\s+({_F})\s+({_F})\s*$", ln)
+        if not m:
+            break
+        sym.append(m.group(1))
+        xyz.append([_f(m.group(k)) for k in (2, 3, 4)])
+    return sym, np.array(xyz)
+
+
+def read_hessian(text: str, n_atoms: int) -> np.ndarray:
+    """Cartesian Hessian (hartree/bohr^2) from the text of an NWChem ``.hess`` file (lower triangle or full matrix)."""
+    vals = np.array([_f(t) for t in text.split() if re.fullmatch(_F, t)])
+    n = 3 * n_atoms
+    if vals.size == n * (n + 1) // 2:
+        h = np.zeros((n, n))
+        h[np.tril_indices(n)] = vals
+        return h + np.tril(h, -1).T
+    if vals.size == n * n:
+        h = vals.reshape(n, n)
+        return 0.5 * (h + h.T)
+    raise ValueError(f"unexpected number of Hessian elements: {vals.size}")
+
+
+def parse_version(text: str) -> str | None:
+    """NWChem version string from an output header (``nwchem branch`` / ``(NWChem) x.y.z``), or None."""
+    m = re.search(r"\(NWChem\)\s+([0-9][^\s]*)", text) or re.search(r"nwchem branch\s*=\s*(\S+)", text)
+    return m.group(1) if m else None
+
+
+def find_nwchem() -> str | None:
+    """Path of the NWChem executable (``NWCHEM_EXE`` or ``nwchem`` on ``PATH``), or ``None`` if not found."""
+    exe = os.environ.get("NWCHEM_EXE")
+    if exe:
+        return exe if (os.path.isfile(exe) and os.access(exe, os.X_OK)) else None
+    return shutil.which("nwchem")
+
+
+def nwchem_version(timeout: float = 120.0) -> str | None:
+    """Version of the installed NWChem (runs a one-atom job), or ``None`` if NWChem is missing or fails."""
+    exe = find_nwchem()
+    if exe is None:
+        return None
+    tiny = "start v\ngeometry\n He 0 0 0\nend\nbasis\n * library 3-21g\nend\ntask scf energy\n"
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            (open(os.path.join(d, "v.nw"), "w")).write(tiny)
+            r = subprocess.run([exe, "v.nw"], cwd=d, capture_output=True, text=True, timeout=timeout)
+            return parse_version(r.stdout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def run_nwchem(input_path, nproc: int = 1, output_path=None, timeout: float | None = None) -> str:
+    """Run NWChem on ``input_path`` (``mpirun -np nproc`` if ``nproc > 1``) and return the output text.
+
+    The output is also written to ``output_path`` (default: the input name with ``.out``). Raises ``RuntimeError``
+    with an installation hint if NWChem is not available and ``CalledProcessError`` if it fails.
+    """
+    exe = find_nwchem()
+    if exe is None:
+        raise RuntimeError(INSTALL_HINT)
+    inp = os.path.abspath(os.fspath(input_path))
+    cmd = [exe, os.path.basename(inp)]
+    if nproc > 1:
+        cmd = ["mpirun", "-np", str(int(nproc)), *cmd]
+    r = subprocess.run(cmd, cwd=os.path.dirname(inp), capture_output=True, text=True, timeout=timeout, check=True)
+    out = output_path if output_path is not None else os.path.splitext(inp)[0] + ".out"
+    with open(out, "w") as f:
+        f.write(r.stdout)
+    return r.stdout
 
 
 def parse_total_energy(text: str) -> float:
