@@ -123,3 +123,32 @@ def test_broadening_conserves_area_and_overlap_score():
     same = spectral_overlap([500, 1500], [1, 2], [500, 1500], [1, 2])
     far = spectral_overlap([500], [1], [3500], [1], fwhm_cm=10)
     assert same == pytest.approx(1.0) and far < 0.01
+
+
+def test_grouped_operator_equals_term_by_term_operator():
+    from vib_sqd.sqd.sparse_subspace import GroupedSubspaceOperator
+
+    n, nm = 4, 3
+    terms = toy_terms(n) + [(0.0003, {1: np.real(q_power_matrix(n - 1, 2))})]  # two terms with the same active set
+    full = np.array(list(itertools.product(range(n), repeat=nm)))
+    sub = full[np.random.default_rng(2).choice(len(full), 40, replace=False)]
+    for cfg in (full, sub):
+        a = SubspaceOperator(terms, cfg).matrix().toarray()
+        b = GroupedSubspaceOperator(terms, cfg).matrix().toarray()
+        assert np.allclose(a, b, atol=1e-13)
+
+
+def test_heat_bath_selection_converges_to_the_full_ground_state():
+    from vib_sqd.sqd.selection import heat_bath_select
+
+    n, nm = 4, 3
+    terms = toy_terms(n)
+    full = np.array(list(itertools.product(range(n), repeat=nm)))
+    e_full = np.linalg.eigvalsh(SubspaceOperator(terms, full).matrix().toarray())[0]
+    errs = []
+    for target in (4, 12, 40, 64):
+        cfg, _ = heat_bath_select(terms, target, nm)
+        assert len(cfg) == min(target, 64) and len(np.unique(cfg, axis=0)) == len(cfg)
+        e = np.linalg.eigvalsh(SubspaceOperator(terms, cfg).matrix().toarray())[0]
+        errs.append(e - e_full)
+    assert all(x >= -1e-12 for x in errs) and errs[0] > errs[2] and errs[3] < 1e-10  # variational and converging

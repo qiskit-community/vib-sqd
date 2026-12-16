@@ -117,3 +117,76 @@ class SubspaceOperator:
 
     def diagonal(self) -> np.ndarray:
         return self.matrix().diagonal()
+
+
+def merge_by_active_set(terms, n_vals: int | None = None) -> tuple[float, dict[tuple[int, ...], np.ndarray]]:
+    """Merge the terms that share the same set ``A`` of active modes into one joint matrix.
+
+    Returns ``(constant, {A: M_A})`` with ``M_A`` of shape ``(n^|A|, n^|A|)`` (row/column index = the
+    modal indices of the active modes in the order of ``A``, mode ``A[0]`` most significant), the sum
+    of ``coef * kron(h_m for m in A)`` over the terms with active set ``A``.
+    """
+    const = 0.0
+    groups: dict[tuple[int, ...], np.ndarray] = {}
+    for coef, ops in terms:
+        if not ops:
+            const += coef
+            continue
+        act = tuple(sorted(ops))
+        m = np.array([[coef]])
+        for c in act:
+            m = np.kron(m, np.asarray(ops[c], dtype=float))
+        if act in groups:
+            groups[act] += m
+        else:
+            groups[act] = m
+    return const, groups
+
+
+class GroupedSubspaceOperator(SubspaceOperator):
+    """:class:`SubspaceOperator` assembled per active set ``A`` instead of per term.
+
+    For every ``A`` the configurations are grouped by their modal indices outside ``A``; two
+    configurations of one group are coupled by ``M_A[a_A, b_A]``. The cost is ``sum_A sum_groups n_g^2``
+    (small for compact subspaces) and independent of the number of terms, which makes sums of
+    products with tens of thousands of terms practical on a laptop.
+    """
+
+    def __init__(self, terms, configs, merged=None, **kw):
+        """``merged``: optional ``merge_by_active_set(terms)`` result, reused across many subspaces."""
+        super().__init__([], configs, **kw)
+        self.terms = terms
+        self._const, self._groups = merged if merged is not None else merge_by_active_set(terms)
+
+    def _assemble(self) -> sp.csr_matrix:
+        rows, cols, vals = [], [], []
+        n = self.n
+        diag = np.full(n, self._const)
+        cfg, base = self.configs, self._keys
+        n_vals = self._zob.shape[1]
+        for act, mat in self._groups.items():
+            act_l = list(act)
+            dim = int(round(mat.shape[0] ** (1.0 / len(act_l))))
+            strides = dim ** np.arange(len(act_l) - 1, -1, -1)
+            a_idx = cfg[:, act_l] @ strides
+            if cfg[:, act_l].max() >= dim:
+                raise ValueError("configuration index exceeds the dimension of the one-mode matrices")
+            k_rm = base - self._zob[act_l, cfg[:, act_l]].sum(axis=1)
+            order = np.argsort(k_rm, kind="stable")
+            ks = k_rm[order]
+            start = np.searchsorted(ks, ks, side="left")
+            stop = np.searchsorted(ks, ks, side="right")
+            size = stop - start
+            i_sorted = np.repeat(np.arange(n), size)
+            offs = np.arange(size.sum()) - np.repeat(np.cumsum(size) - size, size)
+            j_sorted = np.repeat(start, size) + offs
+            ii, jj = order[i_sorted], order[j_sorted]
+            v = mat[a_idx[ii], a_idx[jj]]
+            live = np.abs(v) > self._drop
+            rows.append(ii[live])
+            cols.append(jj[live])
+            vals.append(v[live])
+        rows.append(np.arange(n))
+        cols.append(np.arange(n))
+        vals.append(diag)
+        return sp.coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)).tocsr()

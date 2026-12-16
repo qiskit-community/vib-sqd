@@ -33,12 +33,12 @@ def onehot_mode_prep(qc, q0: int, probs) -> None:
     p = p / p.sum()
     qc.x(q0)
     rem = 1.0
-    for l in range(3):
-        stay = min(max(p[l] / rem if rem > 1e-15 else 1.0, 0.0), 1.0)
+    for k in range(3):
+        stay = min(max(p[k] / rem if rem > 1e-15 else 1.0, 0.0), 1.0)
         theta = 2.0 * float(np.arccos(np.sqrt(stay)))
         if theta > 1e-12:
-            qc.append(XXPlusYYGate(theta), [q0 + l, q0 + l + 1])
-        rem -= p[l]
+            qc.append(XXPlusYYGate(theta), [q0 + k, q0 + k + 1])
+        rem -= p[k]
 
 
 def build_onehot_product(logical_probs: np.ndarray, order=None):
