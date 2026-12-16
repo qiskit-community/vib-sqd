@@ -29,7 +29,7 @@ new modules or new functions.
 | `protonated_water` | research-only drivers; geometries are data | `vib_sqd/data/zundel/` (see below). |
 | `run` | exists | reused. |
 | `spectra` | new | new subpackage `spectra/`: `intensity.py` (km/mol), `raman.py` (VV, VH, total, depolarisation), `broadening.py`, `strength.py` (block-Krylov strength function), `overlap.py` (cosine score G1). Selection/GPU studies stay out. |
-| `sqd` | exists (`subspace.py`, `postprocess.py`, `coverage.py`, `qsci_augment.py`, `vibrational_recovery.py`) | reused. New `sqd/sparse_subspace.py` (matrix-free/sparse SOP subspace operator), `sqd/eigensolvers.py` (Davidson, block Lanczos; optional CuPy path loaded lazily), `sqd/recovery.py` (MAP recovery with a classical prior), `sqd/config_union.py` (HCI + VSQD union). GPU builders and PT2 selection stay out. |
+| `sqd` | exists (`subspace.py`, `postprocess.py`, `coverage.py`, `qsci_augment.py`, `vibrational_recovery.py`) | reused. New `sqd/sparse_subspace.py` (sparse SOP subspace operator, term-by-term and grouped by active set), `sqd/eigensolvers.py` (Davidson, block Lanczos; NumPy only: the GPU/CuPy path of the research code is not ported), `sqd/selection.py` (heat-bath CI baseline), `sqd/recovery.py` (MAP recovery with a classical prior), `sqd/config_union.py` (HCI + VSQD union at equal N). GPU builders, PT2 selection and the research-scale selection drivers stay out. |
 | `utility` | exists | reused. |
 | `workflow` | research-only (campaign orchestration) | stays out. |
 
@@ -48,14 +48,14 @@ new modules or new functions.
 ## Target layout (new files)
 
 ```
-vib_sqd/pes/{__init__,normal_modes,nmode,sop,property_fit,nwchem,pack}.py
+vib_sqd/pes/{__init__,normal_modes,nmode,sop,property_fit,nwchem,pack,vscf}.py
 vib_sqd/circuits/{binary_product,pair,onehot_blocks,reset_verify}.py
 vib_sqd/encoding/binary.py
 vib_sqd/hardware/{sampling_plan,submit,postprocess,control}.py
-vib_sqd/sqd/{sparse_subspace,eigensolvers,recovery,config_union}.py
+vib_sqd/sqd/{sparse_subspace,eigensolvers,selection,recovery,config_union}.py
 vib_sqd/spectra/{__init__,intensity,raman,broadening,strength,overlap}.py
 vib_sqd/analysis/{hole_guard,pool_statistics}.py
-vib_sqd/data/zundel/   (small reproducibility data, see README there)
+vib_sqd/data/zundel/   (operator pack + 10,000-shot hardware sample, README there)
 test/test_pes_*.py, test_circuits_*.py, test_binary_*.py, test_spectra_*.py, ...
 examples/pes_from_scratch_tutorial/, zundel_end_to_end_tutorial/, hardware_sampling_workflow_tutorial/
 ```
@@ -65,3 +65,11 @@ examples/pes_from_scratch_tutorial/, zundel_end_to_end_tutorial/, hardware_sampl
 All new files carry the upstream Apache-2.0 header. The Bowman et al. H5O2+
 potential and dipole surface (HBB) are **not** included; the H5O2+ data used
 here derive from the open PES60K surface (Kotaru et al., 2026).
+
+## Not ported (research-only or deferred)
+
+* optimised-coordinate rotation (`pes/optimized_coordinates`), curvilinear/internal coordinates, fragment methods, ab initio campaign
+  runners, GPU solvers, campaign bookkeeping: research-only, stay in the research repository;
+* the deep ansatz sweep on the binary encoding (`circuits/binary_ucj`) and the trained-circuit designs: upstream already ships the
+  VIm-uCJ/Vg-uCJ family in the one-hot encoding; the binary deep circuits are not needed for the spectra workflow;
+* line scoring from control flips (`hardware_sampling/lines.py`): upstream `choose_best_connected_line` is used instead.

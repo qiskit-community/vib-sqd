@@ -106,6 +106,34 @@ not replay the archived numbers verbatim (hardware noise varies run to run).
 | **Vg-uCJ** | fully complex correlator — adds independent relative-phase control, useful when multiple doubles interfere coherently |
 | **CHC** | compact heuristic circuit: Givens singles blocks + a compact pair-correlation phase block |
 
+## Spectra workflow with the binary encoding
+
+Besides the one-hot ansatz family above, the package contains the tooling of a second paper (Kumar, Lötstedt, Kobayashi and
+Yunoki, preprint in preparation; builds on arXiv:2610.09532): potential and property surfaces from displaced-geometry
+calculations, binary-encoded (2 qubits per mode) product and pair circuits, reset-verified hardware sampling and the
+subspace-based IR/Raman spectra.
+
+| area | modules |
+|---|---|
+| surfaces | `vib_sqd.pes` (normal modes, n-mode expansion, sum of products, property fits, NWChem I/O, operator packs, VSCF) |
+| circuits | `vib_sqd.circuits.{binary_product,pair,onehot_blocks,reset_verify}`, `vib_sqd.encoding.binary` |
+| hardware | `vib_sqd.hardware.{sampling_plan,submit,postprocess,control}` (dry run by default) |
+| subspace | `vib_sqd.sqd.{sparse_subspace,eigensolvers,selection,recovery,config_union}` |
+| spectra | `vib_sqd.spectra` (IR km/mol, Raman invariants, block-Krylov strength function, broadening, overlap), `vib_sqd.analysis.{hole_guard,pool_statistics}` |
+
+Two notebooks walk through it: [`examples/pes_from_scratch_tutorial`](examples/pes_from_scratch_tutorial/README.md) and
+[`examples/zundel_end_to_end_tutorial`](examples/zundel_end_to_end_tutorial/README.md) (H$_5$O$_2^+$ with a 10,000-shot
+hardware sample in [`vib_sqd/data/zundel/`](vib_sqd/data/zundel/README.md)). A map from the research code is in
+[`docs/PORTING_MAP.md`](docs/PORTING_MAP.md). Optional extras: `pip install -e ".[notebooks]"`.
+
+## Acknowledgements
+
+We thank Qi Yu and Joel M. Bowman and their team for sharing the H$_5$O$_2^+$ potential and dipole moment surface used for the
+comparison in the associated paper; those data are not redistributed here. The H$_5$O$_2^+$ test surface in this repository is built
+from the open PES60K surface of Kotaru *et al.* (2026). Electronic-structure inputs are generated for
+NWChem (E. Apra *et al.*, J. Chem. Phys. 152, 184102 (2020)); circuits and hardware access use Qiskit and
+`qiskit-ibm-runtime`; the SQD method follows Robledo-Moreno *et al.*, Sci. Adv. 11, eadu9991 (2025).
+
 ## Testing
 
 ```bash

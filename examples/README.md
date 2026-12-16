@@ -21,6 +21,15 @@ repo, a MidasCpp build, and (optionally) an IBM Quantum account.
   including a real MidasCpp convergence gotcha (NH3's C3v mode degeneracy)
   and its fix.
 
+- [`pes_from_scratch_tutorial/`](pes_from_scratch_tutorial/README.md) — a
+  notebook that builds PES, dipole and polarizability surfaces from displaced
+  geometries (normal modes, NWChem inputs/outputs, n-mode grids, sum of
+  products, hole guard) and writes the operator pack.
+- [`zundel_end_to_end_tutorial/`](zundel_end_to_end_tutorial/README.md) — a
+  notebook for H$_5$O$_2^+$ (15 modes): binary-encoded product and pair
+  circuits, dry-run submission plan, a 10,000-shot reset-verified hardware
+  sample, MAP recovery, equal-N subspaces and the IR spectrum.
+
 Both `ground_state_tutorial` and `excited_state_tutorial` use the real
 driver scripts in [`drivers/`](drivers/) (`run_h2o_sweep.py` /
 `run_excited_state_demo.py`) — nothing there is a separate
